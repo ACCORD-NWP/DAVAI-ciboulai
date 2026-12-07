@@ -24,21 +24,21 @@ def _resolve_path(value):
     return path if path.is_absolute() else BASE_DIR / path
 
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insuieueeuieauie,a,c,e#jgd37h#r@c*!tvh")
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insuieueeuieauie,a,c,e#jgd37h#r@c*!tvh')
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "").lower() in ("1", "true", "yes")
+DEBUG = os.environ.get('DJANGO_DEBUG', '').lower() in ('1', 'true', 'yes')
 
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
-        "DJANGO_ALLOWED_HOSTS",
-        "www-davai.umr-cnrm.fr,www-davai.cnrm.meteo.fr,0.0.0.0,www-ubuntu-davai.umr-cnrm.fr",
-    ).split(",")
+        'DJANGO_ALLOWED_HOSTS',
+        'www-davai.umr-cnrm.fr,www-davai.cnrm.meteo.fr,0.0.0.0,www-ubuntu-davai.umr-cnrm.fr',
+    ).split(',')
     if host.strip()
 ]
 
-DB_NAME = _resolve_path(os.environ.get("DJANGO_DB", "davaiprod.db.sqlite3"))
-OLD_DB_NAME = _resolve_path(os.environ.get("DJANGO_OLD_DB", str(DB_NAME)))
+DB_NAME = _resolve_path(os.environ.get('DJANGO_DB', 'davaiprod.db.sqlite3'))
+OLD_DB_NAME = _resolve_path(os.environ.get('DJANGO_OLD_DB', str(DB_NAME)))
 
 # Application definition
 
@@ -136,10 +136,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
 STATIC_URL = '/davaistatic/static/'
-STATIC_ROOT = _resolve_path(os.environ.get("DJANGO_STATIC_ROOT", "staticroot"))
-STATICFILES_DIRS = (
-    os.path.join(BASE_DIR, "static"),
-)
+STATIC_ROOT = _resolve_path(os.environ.get('DJANGO_STATIC_ROOT', 'staticroot'))
+STATICFILES_DIRS = (os.path.join(BASE_DIR, 'static'),)
 
 
 # Default primary key field type
