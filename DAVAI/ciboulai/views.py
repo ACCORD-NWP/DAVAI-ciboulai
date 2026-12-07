@@ -1,8 +1,9 @@
 import json
 import os
+from collections import Counter
 from math import ceil
 
-from django.db.models import Max
+from django.db.models import Count, Max, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
@@ -86,19 +87,38 @@ def TaskView(request, tid):
 
 
 def AllTasks(request):
-    """Per-task overview: instance counters by symbol and note count."""
+    """Per-task overview: instance counters by symbol and note count.
+
+    All counters come from two aggregate queries (per taskRef and per task
+    name) instead of a N+1 loop: the page used to run ~35k queries on the
+    production database and exceeded the gunicorn worker timeout.
+    """
+
     template = 'ciboulaiAllTasks.html'
+    instances_by_task = {
+        s['taskRef']: s
+        for s in TaskInstance.objects.values('taskRef').annotate(
+            count=Count('id'),
+            ok=Count('id', filter=Q(symbol='ok')),
+            ko=Count('id', filter=Q(symbol='ko')),
+            tc=Count('id', filter=Q(symbol='tc')),
+            cr=Count('id', filter=Q(symbol='cr')),
+            nc=Count('id', filter=Q(symbol='nc')),
+        )
+    }
+    notes_by_task = Counter(Note.objects.values_list('task', flat=True))
     tasksDict = {}
     for t in Task.objects.filter():
+        s = instances_by_task.get(t.pk, {})
         tasksDict[t.name] = {
             'pk': t.pk,
-            'count': TaskInstance.objects.filter(taskRef=t).count(),
-            'notes': Note.objects.filter(task=t.name).count(),
-            'ok': TaskInstance.objects.filter(taskRef=t, symbol='ok').count(),
-            'ko': TaskInstance.objects.filter(taskRef=t, symbol='ko').count(),
-            'tc': TaskInstance.objects.filter(taskRef=t, symbol='tc').count(),
-            'cr': TaskInstance.objects.filter(taskRef=t, symbol='cr').count(),
-            'nc': TaskInstance.objects.filter(taskRef=t, symbol='nc').count(),
+            'count': s.get('count', 0),
+            'notes': notes_by_task.get(t.name, 0),
+            'ok': s.get('ok', 0),
+            'ko': s.get('ko', 0),
+            'tc': s.get('tc', 0),
+            'cr': s.get('cr', 0),
+            'nc': s.get('nc', 0),
         }
     context = {
         'tasksDict': tasksDict,

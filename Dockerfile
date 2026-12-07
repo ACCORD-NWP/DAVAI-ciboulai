@@ -19,5 +19,5 @@ ENV DJANGO_DB=/data/davaiprod.db.sqlite3 \
 
 VOLUME /data
 EXPOSE 8000
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn DAVAI.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120"]
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn DAVAI.wsgi:application --bind 0.0.0.0:8000 --workers 2"]
