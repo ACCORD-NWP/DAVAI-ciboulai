@@ -4,6 +4,13 @@ from .models import Ciboulexp, TaskInstance
 
 
 def updateCiboulexp(confDict, fromFile=False):
+    """Register or reset the experiment described by an xpinfo document.
+
+    Creating a new XPID inserts a Ciboulexp; re-posting an existing one
+    resets it: xpinfo is replaced and its task instances are deleted.
+    A ref_xpid present in confDict links the experiment to its reference.
+    Returns {'xpid', 'message', 'rc'} with rc=0 on success.
+    """
 
     suppr = ''
     message = ''

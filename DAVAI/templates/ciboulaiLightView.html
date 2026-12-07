@@ -9,6 +9,7 @@
 {% block mainContainer %}
     <div id='content'>
         <div style="padding: 8px; color: #fff; background-color: #000; position:absolute;z-index:10000" id="popup"></div>
+    {# experiment header: xpid, reference and symbol counters #}
         <div class='row bg-light'>
             <div class="col-md-6 text-center" style="border: 5px solid;padding: 34px;">
                 <h2><strong><a href="/davai/lightView/{{exp.pk}}">{{exp.xpid}}</a></strong> <a class="btn btn-primary ml-4" href="#" data-toggle="modal" data-target="#xpinfoDetail" ><i class="fas fa-fw fa-plus"></i></a></h2><h3 style="font-size:1.5rem;"><small>{{xpinfo | get_item:"comment" | safe }} ({{xpinfo | get_item:"usecase" | safe }}) against <a href="/davai/lightView/{{exp.reference.pk}}">{{exp.reference}}</a></small></h3>
@@ -66,6 +67,7 @@
         </div>
 
 
+    {# per-task table: update, status, continuity, consistency, main metric, value #}
         <table id="tableview1" class="table table-hover">
             <thead>
                 <tr>
@@ -110,6 +112,7 @@
 
     </div>
     </div>
+    {# one detail modal per task: itself / continuity / consistency tabs #}
 
     {% for key, value in globalDico.items %}
         <div class="modal taskDetail fade" id='taskDetail_{{forloop.counter}}'>
@@ -172,6 +175,7 @@
             </div>
         </div>
     {% endfor %}
+    {# modal with the xpinfo details #}
 
     <div class="modal fade" id='xpinfoDetail'>
         <div class="modal-dialog" role="document">
@@ -201,6 +205,7 @@
     </div>
 
 
+    {# modal to write a note on the experiment or one of its tasks (addNote) #}
     <div class="modal fade" id='writeNoteModal'>
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -259,6 +264,7 @@
             var svgDatas={};
             const margin = {gp: {top: 5, right: 25, bottom: 5, left: 25},
                 sp: {top: 50, right: 50, bottom: 50, left: 50}} ;
+            // note modal: prefill the task name, save the note via addNote
             $('.writeNote').click(function () {
                 var task=$(this).data('value');
                 $('#noteTask').text(task);
@@ -331,6 +337,7 @@
                 $("#taskDetail_"+modalId+" .nav-tabs  li:nth-child("+tabid+") a").click();
 
             });
+            // fetch the task detail modal content from ajaxLoadModal
             $('.ajaxDetail').click(function () {
                 var modalId = $(this).prop('id').split('_')[1];
                 $('body').addClass('cursorWait');
@@ -383,6 +390,7 @@
                     }
                 });
             });
+            // d3 spectral-norms graphs, drawn into the svgid_* placeholders
             function generateSvgs(){
                 d3.selectAll('circle').remove();
                 d3.selectAll('path').remove();

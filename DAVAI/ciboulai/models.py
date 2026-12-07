@@ -4,6 +4,12 @@ from django.db import models
 
 
 class Ciboulexp(models.Model):
+    """One DAVAI experiment, identified by its XPID.
+
+    ``xpinfo`` stores the experiment declaration posted by the harness,
+    ``reference`` the experiment it is compared to (continuity).
+    """
+
     user = models.CharField(max_length=200, unique=False, default='UNDEF')
     xpid = models.CharField(max_length=200, unique=False, default='UNDEF')
     json = models.TextField(blank=True)
@@ -48,6 +54,8 @@ class Ciboulexp(models.Model):
 
     @property
     def jsonSummary(self):
+        """Per-symbol counts of the experiment task instances."""
+
         total = TaskInstance.objects.filter(expRef=self)
         totalCount = total.count()
         ans = {'sum': totalCount, 'ok': 0, 'ko': 0, 'cr': 0, 'tc': 0, 'se': 0, 'nc': 0, 'pd': 0}
@@ -57,6 +65,8 @@ class Ciboulexp(models.Model):
         return ans
 
     def symbolSummary(self, code='ok'):
+        """HTML <td> cell: count and percentage for one symbol, colored per status."""
+
         cssClass = ''
         count = TaskInstance.objects.filter(expRef=self, symbol=code).count()
         total = TaskInstance.objects.filter(expRef=self).count()
@@ -76,6 +86,8 @@ class Ciboulexp(models.Model):
 
 
 class Task(models.Model):
+    """A test task, unique by name; instantiated once per experiment."""
+
     name = models.CharField(max_length=200, unique=True, default='UNDEF')
 
     def __str__(self):
@@ -85,6 +97,7 @@ class Task(models.Model):
         db_table = 'main_task'
 
 
+# translation of DAVAI status symbols to the codes stored in the database
 symbolToCode = {
     'OK': 'ok',
     'KO': 'ko',
@@ -114,6 +127,12 @@ def getOrValue(dico, argList, val):
 
 
 class TaskInstance(models.Model):
+    """The result of one task of one experiment; unique per (task, experiment).
+
+    ``jsonTask`` stores the raw task document posted by the harness;
+    ``symbol`` is derived from it by updateSymbol().
+    """
+
     taskRef = models.ForeignKey('Task', blank=True, on_delete=models.CASCADE, null=True)
     jsonTask = models.TextField(blank=True)
     expRef = models.ForeignKey('Ciboulexp', blank=True, on_delete=models.CASCADE, null=True)
@@ -131,6 +150,14 @@ class TaskInstance(models.Model):
         return self.taskRef.name + ' : ' + self.expRef.xpid
 
     def updateSymbol(self):
+        """Recompute the stored symbol from the task document.
+
+        Direct status when it is not 'E'; when the task needs expertise,
+        derive from the continuity/consistency comparison statuses with
+        precedence KO > ? (tc) > ! (se) > OK, anything else is 'nc'.
+        Any parse error leaves the symbol 'pd' (pending).
+        """
+
         j = json.loads(self.jsonTask)
         sym = 'pd'
         try:
@@ -164,6 +191,8 @@ class TaskInstance(models.Model):
 
 
 class GmapReference(models.Model):
+    """Reference experiment of a model cycle, shown on the landing page."""
+
     ciboulexp = models.ForeignKey('Ciboulexp', blank=True, on_delete=models.CASCADE, null=True)
     mainCycle = models.CharField(max_length=200, unique=False, default='UNDEF')
 
@@ -172,6 +201,8 @@ class GmapReference(models.Model):
 
 
 class Note(models.Model):
+    """Free-text note attached to a task of an experiment."""
+
     xpid = models.CharField(max_length=200, unique=False, default='UNDEF')
     task = models.CharField(max_length=200, unique=False, default='UNDEF')
     message = models.TextField(blank=True)

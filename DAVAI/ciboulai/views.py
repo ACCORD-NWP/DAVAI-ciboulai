@@ -13,6 +13,11 @@ from .tasks import updateCiboulexp
 
 
 def Front(request):
+    """Landing page: paginated experiments table.
+
+    GET parameters: all=1 lists every experiment instead of the last 100,
+    old=1 reads from the archive database, page=N paginates (10 per page).
+    """
     template = 'ciboulai.html'
 
     allXp = request.GET.get('all', False)
@@ -53,6 +58,7 @@ def Front(request):
 
 
 def NotesView(request):
+    """All notes, most recent first."""
     template = 'ciboulaiNotes.html'
     context = {
         'notes': Note.objects.order_by('-pk'),
@@ -61,6 +67,7 @@ def NotesView(request):
 
 
 def TaskView(request, tid):
+    """All instances of one task across experiments, most recent first."""
     template = 'ciboulaiTaskView.html'
     if Task.objects.filter(pk=tid).exists():
         task = Task.objects.get(pk=tid)
@@ -79,6 +86,7 @@ def TaskView(request, tid):
 
 
 def AllTasks(request):
+    """Per-task overview: instance counters by symbol and note count."""
     template = 'ciboulaiAllTasks.html'
     tasksDict = {}
     for t in Task.objects.filter():
@@ -99,6 +107,7 @@ def AllTasks(request):
 
 
 def LastTaskInstances(request):
+    """The 100 most recently updated task instances."""
     template = 'ciboulaiLastTaskInstances.html'
     taskInstancesList = TaskInstance.objects.order_by('-updated')[0:100]
     context = {
@@ -108,6 +117,7 @@ def LastTaskInstances(request):
 
 
 def CiboulexpLightView(request, cid):
+    """Detailed view of one experiment: per-task table, notes and xpinfo."""
     template = 'ciboulaiLightView.html'
     if Ciboulexp.objects.filter(pk=cid).exists():
         exp = Ciboulexp.objects.get(pk=cid)
@@ -205,6 +215,7 @@ def CiboulexpLightView(request, cid):
 
 
 def getSummary(request, xpid_or_cid):
+    """JSON summary of an experiment: per-symbol counts, user, reference (by xpid or pk)."""
     if request.method == 'POST':
         pass
     else:
@@ -229,6 +240,7 @@ def getSummary(request, xpid_or_cid):
 
 
 def updateSymbols(request, xpid_or_cid):
+    """Recompute the status symbol of every task of an experiment (by xpid or pk)."""
     if request.method == 'POST':
         pass
     else:
@@ -246,6 +258,8 @@ def updateSymbols(request, xpid_or_cid):
 
 
 def updateAllSymbols(request, index):
+    """Maintenance endpoint: recompute symbols for the pk window [100*(index-1), 100*index)
+    and delete pre-2000 experiments left without task instances."""
     if request.method == 'POST':
         pass
     else:
@@ -267,6 +281,7 @@ def updateAllSymbols(request, index):
 
 
 def addNote(request):
+    """Attach a note to a task of an experiment (xpid, task, message in GET)."""
     if request.method == 'POST':
         pass
     else:
@@ -279,6 +294,7 @@ def addNote(request):
 
 
 def ajaxXpids(request):
+    """JSON list of all (xpid, pk), for the search autocompletion."""
     if request.method == 'POST':
         pass
     else:
@@ -288,6 +304,7 @@ def ajaxXpids(request):
 
 
 def ajaxLoadModal(request):
+    """HTML fragments of one task instance, for the detail modal."""
     if request.method == 'POST':
         pass
     else:
@@ -332,6 +349,13 @@ def ajaxLoadModal(request):
 
 @csrf_exempt
 def api(request):
+    """Ingest endpoint for the DAVAI harness (token-protected POST).
+
+    Form fields: xpid, jsonData, type and a token matching DAVAI_POST_PWD.
+    type='xpinfo' registers or resets an experiment, type='task' (also
+    'taskinfo'/'statictaskinfo') adds or merges task documents. See
+    docs/api.rst for the exact payloads.
+    """
     rc = -1
     message = ''
     if request.method == 'POST':

@@ -21,6 +21,7 @@
 	  <button value="-" class="btn btn-secondary filterClick">-</button> -->
       </div>
 
+      {# one row per instance of this task, across experiments #}
       <table id="tableview1" class="table table-hover">
         <thead>
           <tr>
@@ -62,6 +63,7 @@
 
   </div>
   </div>
+  {# one detail modal per task instance (itself / continuity / consistency tabs) #}
 
   {% for ti in tasksInstances %}
     <div class="modal taskDetail fade" id='taskDetail_{{forloop.counter}}'>
@@ -109,6 +111,7 @@
 
 
 
+  {# modal to save the current table filters #}
   <div class="modal fade" id='saveFilterModal'>
     <div class="modal-dialog" role="document">
       <div class="modal-content">

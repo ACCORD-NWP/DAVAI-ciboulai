@@ -1,3 +1,11 @@
+"""Template filters and HTML renderers for the ciboulai pages.
+
+Filters declared with @register.filter are called from the templates on
+task documents (jsonTask) or xpinfo fragments. Many accept either a dict
+or a JSON string depending on where the value comes from, hence the
+hasattr(...) guards; templates render their return values with |safe.
+"""
+
 import json
 import random
 import string
@@ -34,6 +42,7 @@ compStatusSymbolToColor = {
 
 @register.filter
 def leadExpertItselfValue(dictionary):
+    """Main metrics of the lead expert, from the 'itself' section of a task."""
     dico = json.loads(dictionary)
     c = dico.get('continuity')
     if c:
@@ -48,6 +57,7 @@ def leadExpertItselfValue(dictionary):
 
 @register.filter
 def base_cycle(dictionary):
+    """Base cycle of an experiment, extracted from its commonenv (str or dict)."""
     t = str(type(dictionary))
     if 'str' in t:
         try:
@@ -81,6 +91,7 @@ def dateUpdate(stri):
 
 @register.filter
 def dateItself(di):
+    """Last update date of a task, from the 'itself' section."""
 
     try:
         date = json.loads(di).get('itself').get('Updated')
@@ -91,6 +102,7 @@ def dateItself(di):
 
 @register.filter
 def status_btn(dictionary, stri):
+    """Status button opening the detail modal; stri is a unique id suffix."""
     if hasattr(dictionary, 'get'):
         return (
             "<span><button data-tabid='1' id='sClickDetail_%s' data-toggle='tooltip' data-placement='top' title='' data-original-title='%s' class='ajaxClickDetail btn btn-%s'>%s</button></span>"
@@ -110,6 +122,7 @@ def status_btn(dictionary, stri):
 
 @register.filter
 def compStatus_btn(dictionary, stri):
+    """Comparison status button (always visible)."""
     if hasattr(dictionary, 'get'):
         return (
             "<span><button id='clickDetail_%s' data-tabid='2' data-toggle='tooltip' data-placement='top' title='' data-original-title='%s' class='ajaxClickDetail btn btn-%s'>%s</button></span>"
@@ -129,6 +142,7 @@ def compStatus_btn(dictionary, stri):
 
 @register.filter
 def compStatusOrVoid_btn(dictionary, stri):
+    """Comparison status button, empty when the comparison is not conclusive (symbol '0')."""
     if hasattr(dictionary, 'get'):
         if dictionary.get('symbol') == '0':
             return ''
@@ -151,6 +165,7 @@ def compStatusOrVoid_btn(dictionary, stri):
 
 @register.filter
 def leadExpertDescription(dictionary):
+    """Name of the main metric assessed by the lead expert."""
     if hasattr(dictionary, 'get'):
         lead = dictionary.get('leadExpert')
         leadDict = dictionary.get(lead)
@@ -165,6 +180,7 @@ def leadExpertDescription(dictionary):
 
 @register.filter
 def leadExpertValue(dictionary):
+    """Value of the main metric assessed by the lead expert."""
     if hasattr(dictionary, 'get'):
         lead = dictionary.get('leadExpert')
         leadDict = dictionary.get(lead)
@@ -181,6 +197,7 @@ def leadExpertValue(dictionary):
 
 @register.filter
 def getDrHookRelDiff(dictionary, key):
+    """DrHook relative difference, colored by sign (info if negative, danger else)."""
     if hasattr(dictionary, 'get'):
         val = dictionary.get(key)
         if hasattr(val, 'startswith'):
@@ -198,6 +215,7 @@ def getDrHookRelDiff(dictionary, key):
 
 @register.filter
 def note_btn(dictionary, key):
+    """Popover button listing the notes attached to one task."""
     if key in dictionary.keys():
         stri = ''
         for v in dictionary.get(key):
@@ -211,6 +229,7 @@ def note_btn(dictionary, key):
 
 @register.filter
 def get_item(dictionary, key):
+    """Dictionary access on a dict or a JSON string; 'none' for anything else."""
     t = str(type(dictionary))
     if 'str' in t:
         try:
@@ -229,6 +248,7 @@ def get_item(dictionary, key):
 
 @register.filter
 def get_itemdetails(dictionary, key):
+    """Same as get_item for the '<key>_details' companion sections."""
 
     t = str(type(dictionary))
     if 'str' in t:
@@ -248,6 +268,11 @@ def get_itemdetails(dictionary, key):
 
 @register.filter
 def prettyJson3(dictionary):
+    """Render a task sub-document as bootstrap accordion cards.
+
+    Returns (html, svgDatas): the caller injects the spectral-norms data
+    separately into the d3 graph placeholders (id svgid_*).
+    """
     svgDatas = {}
     tableStri = "<div id='accordion'>"
     if hasattr(dictionary, 'keys'):
@@ -351,6 +376,7 @@ def floatToColor(i):
 
 
 def dictToDiffBtn(input):
+    """Listing uri(s) as link buttons: ref/test pair, single list or cached uri."""
     stri = '<table>'
     if hasattr(input, 'keys'):
         # 2 listings
@@ -380,6 +406,7 @@ def dictToDiffBtn(input):
 
 
 def dictToNorms(dict):
+    """Spectral norms table (field name, min, max, avg) per norm type."""
     stri = ''
     for normtype in dict.keys() - ['step']:
         stri += f"<div class='row'>{normtype}<table class='table table-hover customTables'>"
@@ -402,6 +429,8 @@ def dictToNorms(dict):
 
 
 def dictToJotables(dict, itself=True):
+    """Jo-tables: observation-use statistics per obstype/sensor/var, for the
+    experiment itself or as xp/ref comparison with colored relative diffs."""
     stri = ''
     for step in dict.keys():
         stri += f"<div class='row'>{step}<table class='table table-hover customTables'>"
@@ -466,6 +495,7 @@ def dictToJotables(dict, itself=True):
 
 
 def dictToObsCount(dico):
+    """Observation counts table per obstype/odbbase/subobstype."""
     stri = "<table class='table table-hover customTables'>"
     stri += '<thead><tr><th>obstype</th><th>odbbase</th><th>subobstype</th><th>count</th></tr></thead><tbody>'
     for obstype in dico.keys():
@@ -497,6 +527,7 @@ def dictToObsCount(dico):
 
 
 def listToString(list):
+    """HTML <ul> list from a python list."""
     stri = '<ul>'
     for k in list:
         if hasattr(k, 'keys'):
