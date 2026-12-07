@@ -222,7 +222,7 @@ def getSummary(request, xpid_or_cid):
             'message': 'OK',
             'summary': exp.jsonSummary,
             'user': exp.user,
-            'reference': exp.reference.xpid,
+            'reference': exp.reference.xpid if exp.reference else None,
             'xpid': exp.xpid,
         }
         return JsonResponse(summary)
