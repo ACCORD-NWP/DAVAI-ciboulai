@@ -150,13 +150,13 @@ def CiboulexpLightView(request, cid):
         except Exception:
             xpinfo = {}
         xpinfoKeys = list(xpinfo.keys())
-        for it in [
+        hidden_keys = [
             'appenv_lam_details',
             'appenv_clim_details',
             'appenv_global_details',
             'commonenv_details',
-        ]:  # to hide
-            xpinfoKeys.remove(it)
+        ]
+        xpinfoKeys = [k for k in xpinfoKeys if k not in hidden_keys]
         xpinfoKeys.sort()
         headenv = [
             'appenv_global',

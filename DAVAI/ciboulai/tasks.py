@@ -27,6 +27,7 @@ def updateCiboulexp(confDict, fromFile=False):
             xp.save()
             TaskInstance.objects.filter(expRef=xp).delete()
             suppr = '(the existing ciboulExp with the same XPID has been reset). '
+            message = 'ciboulexp update succeed !%s ' % (suppr)
             rc = 0
         else:
             try:
