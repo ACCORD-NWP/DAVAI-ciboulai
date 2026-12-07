@@ -1,6 +1,11 @@
 *.py[co~]
-*__pycache__
+*__pycache__/
 *.sqlite3*
 *.htpasswd
 *.sh
 *.log
+.venv/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+docs/_build/
