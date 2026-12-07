@@ -145,6 +145,12 @@ class TaskInstance(models.Model):
             'taskRef',
             'expRef',
         )
+        # covering indexes: symbol counters must not read the huge jsonTask
+        # rows of the 2+ GB sqlite file
+        indexes = [
+            models.Index(fields=['taskRef', 'symbol']),
+            models.Index(fields=['expRef', 'symbol']),
+        ]
 
     def __str__(self):
         return self.taskRef.name + ' : ' + self.expRef.xpid
