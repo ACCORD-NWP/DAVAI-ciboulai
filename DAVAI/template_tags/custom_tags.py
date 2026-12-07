@@ -42,7 +42,8 @@ def leadExpertItselfValue(dictionary):
             it = dico.get('itself')
             if it:
                 r = it.get(lE)
-                return dictToString2(r)
+                if r:
+                    return dictToString2(r)
 
 
 @register.filter
