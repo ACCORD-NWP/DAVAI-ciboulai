@@ -79,6 +79,34 @@ Manual (gunicorn + Apache/nginx)
    ``/davaistatic/static/`` from ``DJANGO_STATIC_ROOT`` keeps working
    unchanged.
 
+Reverse proxy under a sub-path
+----------------------------
+
+When the site is mounted under a sub-path (e.g. ``/davai/``), the
+application URLs need the prefix stripped but the static URLs
+(``/davaistatic/static/...``, from ``STATIC_URL``) must reach Django
+unchanged. With nginx::
+
+   # application: strip the /davai/ prefix
+   location /davai/ {
+       proxy_pass http://127.0.0.1:8000/;   # trailing "/" strips the prefix
+   }
+
+   # static files: forward the URI UNCHANGED (no path in proxy_pass)
+   location /davaistatic/ {
+       proxy_pass http://127.0.0.1:8000;    # no trailing path: URI as-is
+   }
+
+A common mistake is ``proxy_pass http://127.0.0.1:8000/static/;`` in the
+static location: it rewrites ``/davaistatic/static/js/x.js`` into
+``/static/static/js/x.js``, which Django does not serve — every static
+file returns 404 and the browser falls back to cache. Static files can
+also be served directly from disk, without touching Django::
+
+   location /davaistatic/static/ {
+       alias /srv/ciboulai/staticroot/static/;   # DJANGO_STATIC_ROOT
+   }
+
 Upgrading
 ---------
 
