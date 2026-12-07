@@ -350,31 +350,6 @@ def floatToColor(i):
         return 'table-success'
 
 
-def dictToCanari(dict):
-    stri = ''
-    for step in dict.keys() - [
-        'Validated means',
-        'Maximum absolute error on OBS-MOD',
-        'Maximum absolute error on Observations number',
-        'Validated',
-    ]:
-        stri += f"<div class='row'>{step}<table class='table table-hover customTables'>"
-        stri += '<thead><tr><th>step</th><th>obstype</th><th>var</th><th>NUMBER</th><th>OBS-MOD</th><th>SIGMA</th></tr></thead><tbody>'
-        for obstype in dict[step].keys():
-            for var in dict[step][obstype].keys():
-                stri += '<tr><th>{}</th><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
-                    step,
-                    obstype,
-                    var,
-                    dict[step][obstype][var].get('NUMBER'),
-                    dict[step][obstype][var].get('OBS-MOD'),
-                    dict[step][obstype][var].get('SIGMA'),
-                )
-
-        stri += '</tbody></table></div>'
-    return stri
-
-
 def dictToDiffBtn(input):
     stri = '<table>'
     if hasattr(input, 'keys'):
