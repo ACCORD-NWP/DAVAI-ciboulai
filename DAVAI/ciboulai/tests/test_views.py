@@ -1,0 +1,323 @@
+import json
+
+import pytest
+
+from ciboulai.models import Ciboulexp, Note, Task, TaskInstance
+from ciboulai.tests.factories import comparison, make_exp, make_note, make_task, make_ti, payload
+
+
+@pytest.mark.django_db
+class TestFront:
+    def test_empty_database(self, client):
+        response = client.get('/')
+        assert response.status_code == 200
+        assert b'Davai recent tests' in response.content
+
+    def test_lists_experiments(self, client):
+        for i in range(12):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/')
+        assert response.status_code == 200
+        assert b'Davai recent tests' in response.content
+        assert b'dv-0011@u' in response.content
+
+    def test_all_parameter(self, client):
+        make_exp(xpid='dv-old@u')
+        for i in range(120):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/?all=1')
+        assert response.status_code == 200
+        assert b'Davai all tests' in response.content
+
+    def test_pagination(self, client):
+        for i in range(25):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/?page=3')
+        assert response.status_code == 200
+        assert b'dv-0004@u' in response.content
+
+
+@pytest.mark.django_db
+class TestTaskView:
+    def test_ok(self, client):
+        exp = make_exp()
+        make_ti(exp, task=make_task('mytask'))
+        tid = Task.objects.get(name='mytask').pk
+        response = client.get(f'/taskView/{tid}')
+        assert response.status_code == 200
+        assert b'mytask' in response.content
+
+    def test_404_unknown_task(self, client):
+        assert client.get('/taskView/9999').status_code == 404
+
+
+@pytest.mark.django_db
+class TestAllTasks:
+    def test_ok(self, client):
+        exp = make_exp()
+        make_ti(exp, task=make_task('mytask'), symbol='ok')
+        response = client.get('/allTasks')
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert 'mytask' in content
+
+
+@pytest.mark.django_db
+class TestLastTaskInstances:
+    def test_ok(self, client):
+        exp = make_exp()
+        make_ti(exp, task=make_task('mytask'))
+        response = client.get('/lastTaskInstances')
+        assert response.status_code == 200
+        assert b'mytask' in response.content
+
+
+@pytest.mark.django_db
+class TestNotesView:
+    def test_ok(self, client):
+        make_note(xpid='dv-01@u', task='mytask', message='hello')
+        response = client.get('/notesview/')
+        assert response.status_code == 200
+        assert b'hello' in response.content
+
+
+@pytest.mark.django_db
+class TestLightView:
+    def test_ok(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        make_ti(
+            exp,
+            task=make_task('mytask'),
+            doc=payload(itself_symbol='E', continuity=comparison('OK'), consistency=comparison('OK')),
+        )
+        make_note(xpid='dv-01@u', task='mytask', message='note on task')
+        response = client.get(f'/lightView/{exp.pk}')
+        assert response.status_code == 200
+        assert b'dv-01@u' in response.content
+
+    def test_404_unknown_exp(self, client):
+        assert client.get('/lightView/9999').status_code == 404
+
+
+@pytest.mark.django_db
+class TestGetSummary:
+    def test_by_xpid(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        make_ti(exp, symbol='ok')
+        response = client.get('/getSummary/dv-01@u')
+        assert response.status_code == 200
+        data = response.json()
+        assert data['message'] == 'OK'
+        assert data['xpid'] == 'dv-01@u'
+        assert data['summary'] == {'sum': 1, 'ok': 1, 'ko': 0, 'cr': 0, 'tc': 0, 'se': 0, 'nc': 0, 'pd': 0}
+
+    def test_by_pk(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        response = client.get(f'/getSummary/{exp.pk}')
+        assert response.json()['xpid'] == 'dv-01@u'
+
+    def test_unknown_returns_message(self, client):
+        response = client.get('/getSummary/does-not-exist')
+        assert response.status_code == 200
+        assert 'do no exists' in response.json()['message']
+
+    def test_without_reference_returns_null(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        response = client.get(f'/getSummary/{exp.pk}')
+        assert response.json()['reference'] is None
+
+
+@pytest.mark.django_db
+class TestUpdateSymbols:
+    def test_recomputes_symbols(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        ti = make_ti(exp, doc=payload(itself_symbol='KO'), symbol='pd')
+        response = client.get(f'/updateSymbols/{exp.pk}')
+        assert response.status_code == 200
+        assert response.json() == {'message': 'done'}
+        ti.refresh_from_db()
+        assert ti.symbol == 'ko'
+
+
+@pytest.mark.django_db
+class TestAddNote:
+    def test_creates_note(self, client):
+        response = client.get('/addNote/?xpid=dv-01@u&task=mytask&message=hello')
+        assert response.status_code == 200
+        assert 'correctement' in response.json()['message']
+        assert Note.objects.filter(xpid='dv-01@u', task='mytask', message='hello').exists()
+
+
+@pytest.mark.django_db
+class TestAjaxXpids:
+    def test_lists_xpids_desc(self, client):
+        make_exp(xpid='dv-01@u')
+        make_exp(xpid='dv-02@u')
+        response = client.get('/ajaxXpids/')
+        assert response.status_code == 200
+        xpids = [item['xpid'] for item in response.json()]
+        assert xpids == ['dv-02@u', 'dv-01@u']
+
+
+@pytest.mark.django_db
+class TestAjaxLoadModal:
+    def test_loads_task_modal(self, client):
+        exp = make_exp(xpid='dv-01@u')
+        make_ti(
+            exp,
+            task=make_task('mytask'),
+            doc={
+                'itself': {'Status': {'symbol': 'OK'}},
+                'continuity': {'comparisonStatus': {'symbol': 'OK'}},
+                'consistency': {'comparisonStatus': {'symbol': 'OK'}},
+            },
+        )
+        response = client.get('/ajaxLoadModal/?ciboulexpId=%d&modalId=1' % exp.pk)
+        assert response.status_code == 200
+        data = response.json()
+        assert data['message'] == 'OK'
+        assert set(data['reponse'].keys()) == {'itself', 'continuity', 'consistency'}
+
+    def test_unknown_exp_returns_error_json(self, client):
+        response = client.get('/ajaxLoadModal/?ciboulexpId=9999&modalId=1')
+        assert response.status_code == 200
+        data = response.json()
+        assert data['error'] != ''
+        assert data['reponse'] == {}
+
+
+@pytest.mark.django_db
+class TestApi:
+    def test_get_refused(self, client):
+        response = client.get('/api/')
+        data = response.json()
+        assert data['returnCode'] == -1
+
+    def test_post_wrong_token(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        response = client.post(
+            '/api/', {'xpid': 'dv-01@u', 'jsonData': '{}', 'type': 'xpinfo', 'token': 'wrong'}
+        )
+        data = response.json()
+        assert data['returnCode'] == 1
+        assert 'Token' in data['message']
+
+    def test_xpinfo_creates_experiment(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        xpinfo = {'xpid': 'dv-01@u', 'user': 'someuser'}
+        response = client.post(
+            '/api/',
+            {
+                'xpid': 'dv-01@u',
+                'jsonData': json.dumps({'xpinfo': xpinfo}),
+                'type': 'xpinfo',
+                'token': 'sekret',
+            },
+        )
+        data = response.json()
+        assert data['returnCode'] == 0
+        exp = Ciboulexp.objects.get(xpid='dv-01@u')
+        assert exp.user == 'someuser'
+        assert json.loads(exp.xpinfo)['xpid'] == 'dv-01@u'
+
+    def test_xpinfo_without_xpinfo_key(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        response = client.post(
+            '/api/',
+            {'xpid': 'dv-01@u', 'jsonData': json.dumps({'nope': 1}), 'type': 'xpinfo', 'token': 'sekret'},
+        )
+        assert response.json()['returnCode'] == 1
+
+    def test_xpinfo_resets_existing_experiment(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        exp = make_exp(xpid='dv-01@u', user='olduser')
+        make_ti(exp)
+        xpinfo = {'xpid': 'dv-01@u', 'user': 'newuser'}
+        response = client.post(
+            '/api/',
+            {
+                'xpid': 'dv-01@u',
+                'jsonData': json.dumps({'xpinfo': xpinfo}),
+                'type': 'xpinfo',
+                'token': 'sekret',
+            },
+        )
+        assert response.json()['returnCode'] == 0
+        exp.refresh_from_db()
+        assert exp.user == 'newuser'
+        assert TaskInstance.objects.filter(expRef=exp).count() == 0
+        assert 'reset' in response.json()['message']
+
+    def test_xpinfo_with_reference(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        ref = make_exp(xpid='dv-ref@u')
+        xpinfo = {'xpid': 'dv-01@u', 'user': 'u', 'ref_xpid': 'dv-ref@u'}
+        client.post(
+            '/api/',
+            {
+                'xpid': 'dv-01@u',
+                'jsonData': json.dumps({'xpinfo': xpinfo}),
+                'type': 'xpinfo',
+                'token': 'sekret',
+            },
+        )
+        exp = Ciboulexp.objects.get(xpid='dv-01@u')
+        assert exp.reference == ref
+
+    def test_taskinfo_unknown_xpid(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        response = client.post(
+            '/api/',
+            {
+                'xpid': 'dv-nobody@u',
+                'jsonData': json.dumps({'mytask': {}}),
+                'type': 'task',
+                'token': 'sekret',
+            },
+        )
+        data = response.json()
+        assert data['returnCode'] == 1
+        assert 'need to call xpinfo' in data['message']
+
+    def test_taskinfo_creates_task_and_instance(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        make_exp(xpid='dv-01@u')
+        taskdoc = {'mytask': {'itself': {'Status': {'symbol': 'KO'}}}}
+        response = client.post(
+            '/api/',
+            {'xpid': 'dv-01@u', 'jsonData': json.dumps(taskdoc), 'type': 'task', 'token': 'sekret'},
+        )
+        assert response.json()['returnCode'] == 0
+        task = Task.objects.get(name='mytask')
+        ti = TaskInstance.objects.get(expRef__xpid='dv-01@u', taskRef=task)
+        # symbol is recomputed on ingest
+        assert ti.symbol == 'ko'
+
+    def test_taskinfo_updates_existing_instance(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        exp = make_exp(xpid='dv-01@u')
+        task = make_task('mytask')
+        make_ti(exp, task=task, doc={'itself': {'Status': {'symbol': 'OK'}}, 'extra': 'v1'})
+        # partial update without 'itself' merges into the stored dict
+        response = client.post(
+            '/api/',
+            {
+                'xpid': 'dv-01@u',
+                'jsonData': json.dumps({'mytask': {'extra': 'v2'}}),
+                'type': 'task',
+                'token': 'sekret',
+            },
+        )
+        assert response.json()['returnCode'] == 0
+        ti = TaskInstance.objects.get(expRef=exp, taskRef=task)
+        stored = json.loads(ti.jsonTask)
+        assert stored['extra'] == 'v2'
+        assert stored['itself']['Status']['symbol'] == 'OK'
+
+    def test_bad_type(self, client, monkeypatch):
+        monkeypatch.setenv('DAVAI_POST_PWD', 'sekret')
+        response = client.post(
+            '/api/',
+            {'xpid': 'dv-01@u', 'jsonData': '{}', 'type': 'nonsense', 'token': 'sekret'},
+        )
+        assert response.json()['returnCode'] == -2

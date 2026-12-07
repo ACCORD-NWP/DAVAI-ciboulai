@@ -14,5 +14,12 @@ select = ['E', 'F', 'W', 'I', 'UP', 'B', 'C4']
 # tolerated for now; the % -> f-string sweep can happen once tests cover
 # the template tags.
 ignore = ['UP031', 'E501']
+
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "DAVAI.settings"
+pythonpath = ["DAVAI"]
+testpaths = ["DAVAI/ciboulai/tests"]
+addopts = "-p no:cacheprovider"
