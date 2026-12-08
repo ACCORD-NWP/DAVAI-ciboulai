@@ -57,6 +57,12 @@ background: #dfe6f9;
 .dataTables_wrapper{
    width:100%;
 }
+/* wrap long unbreakable tokens (task names, expert paths) instead of
+   stretching the table beyond the viewport */
+.dataTables_wrapper td,
+#tableview1 td {
+  overflow-wrap: anywhere;
+}
 path {
   fill: none;
   stroke-width: 2px;
