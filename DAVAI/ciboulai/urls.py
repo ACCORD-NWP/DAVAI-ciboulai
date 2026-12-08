@@ -14,6 +14,8 @@ urlpatterns = [
     path('updateSymbols/<str:xpid_or_cid>', views.updateSymbols, name='updateSymbols'),
     path('addNote/', views.addNote, name='addNote'),
     path('api/', views.api, name='api'),
+    path('api/admin/filter/', views.adminFilter, name='adminFilter'),
+    path('api/admin/delete/', views.adminDelete, name='adminDelete'),
     path('ajaxLoadModal/', views.ajaxLoadModal, name='ajaxLoadModal'),
     path('ajaxXpids/', views.ajaxXpids, name='ajaxXpids'),
     path('admin/', admin.site.urls),

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from django.contrib.auth import get_user_model
 
 from ciboulai.models import Ciboulexp, Note, Task, TaskInstance
 from ciboulai.tests.factories import comparison, make_exp, make_note, make_task, make_ti, payload
@@ -321,3 +322,116 @@ class TestApi:
             {'xpid': 'dv-01@u', 'jsonData': '{}', 'type': 'nonsense', 'token': 'sekret'},
         )
         assert response.json()['returnCode'] == -2
+
+
+@pytest.mark.django_db
+class TestAdminApi:
+    def make_users(self):
+        User = get_user_model()
+        User.objects.create_superuser('boss', 'b@c.l', 'boss-pw')
+        User.objects.create_user('staff', 's@c.l', 'staff-pw', is_staff=True)
+        User.objects.create_user('plain', 'p@c.l', 'plain-pw')
+
+    def admin_post(self, client, url, user='boss', password='boss-pw', **extra):
+        return client.post(url, {'user': user, 'password': password, **extra})
+
+    def test_filter_post_only(self, client):
+        assert client.get('/api/admin/filter/').status_code == 405
+
+    def test_filter_requires_staff(self, client):
+        self.make_users()
+        response = self.admin_post(
+            client, '/api/admin/filter/', user='plain', password='plain-pw', object='ciboulexp', query='{}'
+        )
+        assert response.status_code == 403
+
+    def test_filter_bad_credentials(self, client):
+        self.make_users()
+        response = self.admin_post(
+            client, '/api/admin/filter/', password='wrong', object='ciboulexp', query='{}'
+        )
+        assert response.status_code == 403
+
+    def test_filter_returns_matching_pks(self, client):
+        self.make_users()
+        keep = make_exp(xpid='dv-keep@u', user='boss')
+        make_exp(xpid='dv-other@u', user='someone')
+        response = self.admin_post(
+            client, '/api/admin/filter/', object='ciboulexp', query=json.dumps({'user': 'boss'})
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data['message'] == 'OK'
+        assert data['pks'] == [keep.pk]
+
+    def test_filter_unknown_object(self, client):
+        self.make_users()
+        response = self.admin_post(client, '/api/admin/filter/', object='task', query='{}')
+        assert response.status_code == 400
+        assert 'unknown object' in response.json()['error']
+
+    def test_filter_invalid_lookup(self, client):
+        self.make_users()
+        response = self.admin_post(
+            client, '/api/admin/filter/', object='ciboulexp', query=json.dumps({'nosuchfield': 1})
+        )
+        assert response.status_code == 400
+
+    def test_filter_non_json_query(self, client):
+        self.make_users()
+        response = self.admin_post(client, '/api/admin/filter/', object='ciboulexp', query='not json')
+        assert response.status_code == 400
+
+    def test_delete_post_only(self, client):
+        assert client.get('/api/admin/delete/').status_code == 405
+
+    def test_delete_requires_delete_permission(self, client):
+        self.make_users()
+        exp = make_exp(xpid='dv-01@u')
+        response = self.admin_post(
+            client,
+            '/api/admin/delete/',
+            user='staff',
+            password='staff-pw',
+            object='ciboulexp',
+            ids=json.dumps([exp.pk]),
+            confirm='yes',
+        )
+        assert response.status_code == 403
+        assert Ciboulexp.objects.filter(pk=exp.pk).exists()
+
+    def test_delete_without_confirm_deletes_nothing(self, client):
+        self.make_users()
+        exp = make_exp(xpid='dv-01@u')
+        response = self.admin_post(client, '/api/admin/delete/', object='ciboulexp', ids=json.dumps([exp.pk]))
+        assert response.status_code == 400
+        assert Ciboulexp.objects.filter(pk=exp.pk).exists()
+
+    def test_delete_bad_ids(self, client):
+        self.make_users()
+        for ids in ['not json', '["a string"]', '[true]']:
+            response = self.admin_post(
+                client, '/api/admin/delete/', object='ciboulexp', ids=ids, confirm='yes'
+            )
+            assert response.status_code == 400
+
+    def test_delete_cascades_to_task_instances(self, client):
+        self.make_users()
+        exp = make_exp(xpid='dv-01@u')
+        other = make_exp(xpid='dv-02@u')
+        make_ti(exp, task=make_task('mytask'))
+        make_ti(other, task=make_task('mytask'))
+        response = self.admin_post(
+            client, '/api/admin/delete/', object='ciboulexp', ids=json.dumps([exp.pk]), confirm='yes'
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data['deleted'] == 2  # the experiment and its task instance
+        assert not Ciboulexp.objects.filter(pk=exp.pk).exists()
+        assert not TaskInstance.objects.filter(expRef=exp).exists()
+        assert TaskInstance.objects.filter(expRef=other).exists()
+
+    def test_delete_unknown_object(self, client):
+        self.make_users()
+        response = self.admin_post(client, '/api/admin/delete/', object='task', ids='[1]', confirm='yes')
+        assert response.status_code == 400

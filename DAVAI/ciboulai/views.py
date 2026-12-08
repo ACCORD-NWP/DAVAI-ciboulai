@@ -3,6 +3,8 @@ import os
 from collections import Counter
 from math import ceil
 
+from django.contrib.auth import authenticate
+from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
@@ -462,3 +464,90 @@ def api(request):
             'message': message,
         }
     )
+
+
+# objects that the admin API accepts to filter and delete
+ADMIN_OBJECTS = {
+    'ciboulexp': Ciboulexp,
+    'taskinstance': TaskInstance,
+    'note': Note,
+}
+
+
+def adminAuth(request):
+    """Return the user posted in the request when it is an active staff member, else None."""
+    user = authenticate(
+        request,
+        username=request.POST.get('user', ''),
+        password=request.POST.get('password', ''),
+    )
+    if user is None or not user.is_staff:
+        return None
+    return user
+
+
+@csrf_exempt
+def adminFilter(request):
+    """Admin API: pks of a whitelisted object matching an ORM query.
+
+    POST fields: user, password (Django staff account), object (one of
+    ADMIN_OBJECTS) and query, a JSON object of ORM lookups, e.g.
+    {"xpid__startswith": "dv-0034"}. Used by the ciboulai-admin CLI.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'this url only accepts POST'}, status=405)
+    if adminAuth(request) is None:
+        return JsonResponse({'error': 'invalid credentials or not a staff user'}, status=403)
+    name = request.POST.get('object', '')
+    model = ADMIN_OBJECTS.get(name)
+    if model is None:
+        return JsonResponse(
+            {'error': f'unknown object {name!r}, allowed: {", ".join(ADMIN_OBJECTS)}'}, status=400
+        )
+    try:
+        query = json.loads(request.POST.get('query', '{}'))
+    except ValueError:
+        query = None
+    if not isinstance(query, dict):
+        return JsonResponse({'error': 'query must be a JSON object of ORM lookups'}, status=400)
+    try:
+        pks = list(model.objects.filter(**query).values_list('pk', flat=True))
+    except Exception as e:
+        return JsonResponse({'error': f'invalid query: {e}'}, status=400)
+    return JsonResponse({'message': 'OK', 'object': name, 'count': len(pks), 'pks': pks})
+
+
+@csrf_exempt
+def adminDelete(request):
+    """Admin API: delete rows of a whitelisted object by pk (with cascade).
+
+    POST fields: user, password (Django staff account allowed to delete the
+    object), object, ids (a JSON list of pks) and confirm=yes. Used by the
+    ciboulai-admin CLI, which asks for the confirmation on its side first.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'error': 'this url only accepts POST'}, status=405)
+    user = adminAuth(request)
+    if user is None:
+        return JsonResponse({'error': 'invalid credentials or not a staff user'}, status=403)
+    name = request.POST.get('object', '')
+    model = ADMIN_OBJECTS.get(name)
+    if model is None:
+        return JsonResponse(
+            {'error': f'unknown object {name!r}, allowed: {", ".join(ADMIN_OBJECTS)}'}, status=400
+        )
+    if not user.has_perm(f'ciboulai.delete_{model._meta.model_name}'):
+        return JsonResponse(
+            {'error': f'you are not allowed to delete {name} (missing permission)'}, status=403
+        )
+    try:
+        ids = json.loads(request.POST.get('ids', ''))
+    except ValueError:
+        ids = None
+    if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        return JsonResponse({'error': 'ids must be a JSON list of integers'}, status=400)
+    if request.POST.get('confirm') != 'yes':
+        return JsonResponse({'error': 'missing confirm=yes: nothing has been deleted'}, status=400)
+    with transaction.atomic():
+        deleted, detail = model.objects.filter(pk__in=ids).delete()
+    return JsonResponse({'message': 'OK', 'object': name, 'deleted': deleted, 'detail': detail})

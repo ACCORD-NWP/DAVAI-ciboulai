@@ -52,5 +52,42 @@ Read endpoints
 
 ``GET /ajaxLoadModal/?ciboulexpId=...&modalId=...``
    HTML fragments of a task instance detail, for the light-view modal.
+   Unknown identifiers return a JSON error message instead of an exception.
 
-Unknown identifiers return a JSON error message instead of an exception.
+
+Admin endpoints
+---------------
+
+These endpoints back the ``ciboulai-admin`` CLI (``tools/ciboulai-admin``,
+a standalone script: standard library only, copy it anywhere). They
+authenticate a Django staff account posted as ``user``/``password`` form
+fields, and only accept a whitelisted ``object``: ``ciboulexp``,
+``taskinstance`` or ``note``. Deleting additionally requires the Django
+delete permission on the object (superusers have it) and an explicit
+``confirm=yes``.
+
+``POST /api/admin/filter/``
+   Fields: ``user``, ``password``, ``object``, ``query`` (a JSON object of
+   ORM lookups, e.g. ``{"user": "someone", "xpid__startswith": "dv-0034"}``;
+   the default ``{}`` matches every row). Returns
+   ``{"message": "OK", "object": ..., "count": ..., "pks": [...]}``.
+
+``POST /api/admin/delete/``
+   Fields: ``user``, ``password``, ``object``, ``ids`` (a JSON list of
+   pks), ``confirm=yes``. Deletes the rows and cascades through foreign
+   keys (deleting a ``ciboulexp`` deletes its task instances); returns
+   ``{"message": "OK", "object": ..., "deleted": <total>, "detail":
+   {<app.model>: <count>, ...}}``. Notes attached by xpid to a deleted
+   experiment are not cascade-deleted.
+
+CLI usage::
+
+   ciboulai-admin --url https://host/davai --filter -o ciboulexp -q '{"user": "someone"}'
+   -> [101, 103, 105]
+   ciboulai-admin --url https://host/davai --delete -o ciboulexp -l "[101,103,105]"
+
+The url also comes from the ``CIBOULAI_URL`` environment variable; Django
+credentials are prompted (or set ``CIBOULAI_DJANGO_USER`` /
+``CIBOULAI_DJANGO_PASSWORD``). When the site sits behind a nginx
+htpasswd, pass the gateway credentials with ``--http-user`` /
+``--http-pass`` (or ``CIBOULAI_HTTP_USER`` / ``CIBOULAI_HTTP_PASSWORD``).

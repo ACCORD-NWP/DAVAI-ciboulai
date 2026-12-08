@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""ciboulai-admin: filter and delete objects on a remote ciboulai site.
+
+Talks to the ciboulai admin API over HTTP, so it can be copied anywhere:
+no dependency on the ciboulai repository, standard library only.
+
+Examples::
+
+    ciboulai-admin --filter -o ciboulexp -q '{"user": "someuser"}'
+    -> [101, 103, 105]
+
+    ciboulai-admin --delete -o ciboulexp -l "[101,103,105]"
+
+--filter asks the server for object.objects.filter(query).values_list('pk',
+flat=True) and prints the pks as a JSON list. --delete asks for a confirmation,
+then authenticates against the Django admin (user/password prompted, or
+CIBOULAI_DJANGO_USER / CIBOULAI_DJANGO_PASSWORD) and deletes the listed pks;
+the server double-checks the permission and cascades through foreign keys.
+
+The site url comes from --url or the CIBOULAI_URL environment variable
+(e.g. https://host/davai). When the site sits behind HTTP basic auth
+(nginx), provide the gateway credentials with --http-user/--http-pass or
+CIBOULAI_HTTP_USER / CIBOULAI_HTTP_PASSWORD.
+
+Objects: ciboulexp, taskinstance, note.
+"""
+
+import argparse
+import base64
+import getpass
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+OBJECTS = ['ciboulexp', 'taskinstance', 'note']
+
+
+def post(url, fields, http_user=None, http_password=None):
+    """POST form fields to url, return the decoded JSON response."""
+    data = urllib.parse.urlencode(fields).encode('ascii')
+    request = urllib.request.Request(url, data=data)
+    if http_user:
+        token = base64.b64encode(f'{http_user}:{http_password}'.encode()).decode()
+        request.add_header('Authorization', f'Basic {token}')
+    try:
+        with urllib.request.urlopen(request) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        body = error.read().decode().strip()
+        try:
+            body = json.loads(body).get('error', body)
+        except ValueError:
+            if '<html' in body.lower():
+                body = f'html error page (http basic auth refused: pass --http-user/--http-pass?)'
+        sys.exit(f'ciboulai-admin: server answered {error.code}: {body}')
+
+
+def django_credentials():
+    """Django admin credentials, from the environment or a prompt."""
+    try:
+        user = os.environ.get('CIBOULAI_DJANGO_USER') or input('Django user: ')
+        password = os.environ.get('CIBOULAI_DJANGO_PASSWORD')
+        if password is None:
+            password = getpass.getpass('Django password: ')
+    except EOFError:
+        sys.exit('ciboulai-admin: no Django credentials available on a non-interactive input; '
+                 'set CIBOULAI_DJANGO_USER / CIBOULAI_DJANGO_PASSWORD')
+    return user, password
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        '--url',
+        default=os.environ.get('CIBOULAI_URL'),
+        help='base url of the ciboulai site (e.g. https://host/davai); '
+        'defaults to the CIBOULAI_URL environment variable',
+    )
+    parser.add_argument(
+        '--http-user',
+        default=os.environ.get('CIBOULAI_HTTP_USER'),
+        help='http basic-auth user when the site sits behind a nginx htpasswd; '
+        'defaults to CIBOULAI_HTTP_USER (password: CIBOULAI_HTTP_PASSWORD)',
+    )
+    parser.add_argument('--http-pass', default=os.environ.get('CIBOULAI_HTTP_PASSWORD'))
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument(
+        '--filter', action='store_true', help='list the pks of the matching objects'
+    )
+    action.add_argument(
+        '--delete', action='store_true', help='delete the objects with the listed pks'
+    )
+    parser.add_argument(
+        '-o', '--object', required=True, choices=OBJECTS, help='object to filter or delete'
+    )
+    parser.add_argument(
+        '-q',
+        '--query',
+        default='{}',
+        help='--filter only: a JSON object of ORM lookups, e.g. \'{"user": "u"}\'; '
+        'defaults to every object',
+    )
+    parser.add_argument(
+        '-l',
+        '--ids',
+        help='--delete only: the pks to delete, as a JSON list ([1,2,3]) '
+        'or a comma-separated list (1,2,3)',
+    )
+    args = parser.parse_args(argv)
+
+    if not args.url:
+        sys.exit('ciboulai-admin: no site url: pass --url or set CIBOULAI_URL')
+
+    if args.filter:
+        try:
+            json.loads(args.query)
+        except ValueError:
+            sys.exit(f'ciboulai-admin: -q/--query is not valid JSON: {args.query}')
+    else:  # --delete
+        if not args.ids:
+            sys.exit('ciboulai-admin: --delete needs -l/--ids')
+        try:
+            ids = json.loads(args.ids)
+        except ValueError:
+            ids = [int(i) for i in args.ids.split(',') if i.strip()]
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, int) for i in ids):
+            sys.exit(f'ciboulai-admin: -l/--ids is not a list of integers: {args.ids}')
+        shown = ', '.join(str(i) for i in sorted(ids)[:5])
+        more = ' ...' if len(ids) > 5 else ''
+        answer = input(
+            f'Type "yes" to delete {len(ids)} {args.object} (pks: {shown}{more}): '
+        )
+        if answer.strip().lower() not in ('yes', 'y'):
+            print('nothing has been deleted')
+            return 1
+
+    user, password = django_credentials()
+
+    if args.filter:
+        answer = post(
+            f'{args.url.rstrip("/")}/api/admin/filter/',
+            {'user': user, 'password': password, 'object': args.object, 'query': args.query},
+            args.http_user,
+            args.http_pass,
+        )
+        print(json.dumps(answer['pks']))
+    else:
+        result = post(
+            f'{args.url.rstrip("/")}/api/admin/delete/',
+            {
+                'user': user,
+                'password': password,
+                'object': args.object,
+                'ids': json.dumps(ids),
+                'confirm': 'yes',
+            },
+            args.http_user,
+            args.http_pass,
+        )
+        detail = ', '.join(f'{count} {name}' for name, count in result['detail'].items())
+        print(f"deleted {result['deleted']} object(s): {detail}")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
