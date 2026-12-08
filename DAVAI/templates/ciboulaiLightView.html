@@ -385,13 +385,13 @@
                                 svgDatas=data.reponse.continuity[1];
                             }
 
-                            generateSvgs();
+                            generateSvgs(modalId);
                         }
                     }
                 });
             });
             // d3 spectral-norms graphs, drawn into the svgid_* placeholders
-            function generateSvgs(){
+            function generateSvgs(modalId){
                 d3.selectAll('circle').remove();
                 d3.selectAll('path').remove();
                 d3.selectAll('.curve').remove();
@@ -588,7 +588,7 @@
 
 
                 }
-                var table=$('.gpTable').DataTable({
+                var table=$('#taskDetail_'+modalId+' .gpTable').DataTable({
                     "lengthMenu": [[-1], [ "All"]],
                     fixedHeader: true,
 			//                        columns: [null,null,null,null,{ width: width.gp}],
