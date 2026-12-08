@@ -8,11 +8,12 @@ import json
 from ciboulai.models import Ciboulexp, Note, Task, TaskInstance
 
 
-def make_exp(xpid='dv-0001-test@user', user='user', reference=None, xpinfo=None):
+def make_exp(xpid='dv-0001-test@user', user='user', reference=None, xpinfo=None, reference_path=''):
     return Ciboulexp.objects.create(
         xpid=xpid,
         user=user,
         reference=reference,
+        reference_path=reference_path,
         xpinfo=json.dumps(xpinfo if xpinfo is not None else {'xpid': xpid, 'user': user}),
         json=json.dumps({}),
         summary='',

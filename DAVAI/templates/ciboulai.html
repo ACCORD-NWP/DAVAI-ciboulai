@@ -97,8 +97,8 @@
               <th scope="row"><a  data-html="true" data-delay='{ "show": 500, "hide": 100 }' data-toggle="tooltip" data-placement="bottom" title='<ul><li>PACK : {{exp.xpinfo  | get_item:"pack" |safe}}</li><li>GIT_BRANCH : {{exp.xpinfo  | get_item:"git_branch" |safe}} </li><li>APPENV : {{exp.xpinfo  | get_item:"appenv" |safe}} </li><li>COMMONENV : {{exp.xpinfo  | get_item:"commonenv" |safe}} </li></ul>'
                                  href="/davai/lightView/{{exp.pk}}">{{exp.xpid}}</a> <br> <div style='max-width:250px;overflow-wrap: anywhere;'><small>{{exp.xpinfo | get_item:"comment" |safe}}</small></div> </th>
               <td>  <a class='filterClick' href='#ref_{{exp.xpinfo | base_cycle | safe}}'><button class="btn btn-outline">{{exp.xpinfo | base_cycle | safe}} </button></a>  </td>
-              {% if exp.reference.pk is None  %}
-                <td> - </td>
+              {% if exp.reference.pk is None %}
+                <td>{% if exp.reference_path %}{{exp.reference_path}}{% else %}-{% endif %}</td>
               {% else %}
                 <td> <a href="/davai/lightView/{{exp.reference.pk}}">{{exp.reference}}</a></td>
               {% endif %}

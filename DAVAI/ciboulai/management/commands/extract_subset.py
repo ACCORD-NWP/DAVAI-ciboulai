@@ -74,9 +74,10 @@ class Command(BaseCommand):
             copies = [
                 (
                     'main_ciboulexp',
-                    'INSERT INTO main_ciboulexp (id,user,xpid,json,xpinfo,summary,updated,reference_id) '
+                    'INSERT INTO main_ciboulexp (id,user,xpid,json,xpinfo,summary,updated,reference_id,reference_path) '
                     'SELECT p.id,p.user,p.xpid,p.json,p.xpinfo,p.summary,p.updated,'
-                    'CASE WHEN p.reference_id IN (%(ids)s) THEN p.reference_id ELSE NULL END '
+                    'CASE WHEN p.reference_id IN (%(ids)s) THEN p.reference_id ELSE NULL END,'
+                    'p.reference_path '
                     'FROM prod.main_ciboulexp p WHERE p.id IN (%(ids)s)' % {'ids': id_list},
                 ),
                 ('main_task', 'INSERT INTO main_task (id,name) SELECT id,name FROM prod.main_task'),

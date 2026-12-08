@@ -12,7 +12,7 @@
     {# experiment header: xpid, reference and symbol counters #}
         <div class='row bg-light'>
             <div class="col-md-6 text-center" style="border: 5px solid;padding: 34px;">
-                <h2><strong><a href="/davai/lightView/{{exp.pk}}">{{exp.xpid}}</a></strong> <a class="btn btn-primary ml-4" href="#" data-toggle="modal" data-target="#xpinfoDetail" ><i class="fas fa-fw fa-plus"></i></a></h2><h3 style="font-size:1.5rem;"><small>{{xpinfo | get_item:"comment" | safe }} ({{xpinfo | get_item:"usecase" | safe }}) against <a href="/davai/lightView/{{exp.reference.pk}}">{{exp.reference}}</a></small></h3>
+                <h2><strong><a href="/davai/lightView/{{exp.pk}}">{{exp.xpid}}</a></strong> <a class="btn btn-primary ml-4" href="#" data-toggle="modal" data-target="#xpinfoDetail" ><i class="fas fa-fw fa-plus"></i></a></h2><h3 style="font-size:1.5rem;"><small>{{xpinfo | get_item:"comment" | safe }} ({{xpinfo | get_item:"usecase" | safe }}) against {% if exp.reference.pk is None %}{% if exp.reference_path %}{{exp.reference_path}}{% else %}-{% endif %}{% else %}<a href="/davai/lightView/{{exp.reference.pk}}">{{exp.reference}}</a>{% endif %}</small></h3>
             </div>
             <div class='col-md-6'>
                 <table class="table text-center">

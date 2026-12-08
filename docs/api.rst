@@ -17,6 +17,10 @@ success) and a human-readable ``message``.
 
       {"xpinfo": {"xpid": "dv-0001@user", "user": "user", "ref_xpid": "dv-0000@user"}}
 
+   ``ref_xpid`` links the experiment to its reference. When the reference
+   is not a registered experiment, an optional ``ref_xpid_path`` is kept
+   in the ``reference_path`` field and displayed as plain text instead.
+
    Re-posting an existing XPID resets the experiment (its task instances
    are deleted, xpinfo is replaced).
 

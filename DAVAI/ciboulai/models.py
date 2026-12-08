@@ -7,7 +7,9 @@ class Ciboulexp(models.Model):
     """One DAVAI experiment, identified by its XPID.
 
     ``xpinfo`` stores the experiment declaration posted by the harness,
-    ``reference`` the experiment it is compared to (continuity).
+    ``reference`` the experiment it is compared to (continuity), and
+    ``reference_path`` a free-text reference (e.g. a path) kept when the
+    reference experiment is not registered in the database.
     """
 
     user = models.CharField(max_length=200, unique=False, default='UNDEF')
@@ -16,6 +18,7 @@ class Ciboulexp(models.Model):
     xpinfo = models.TextField(blank=True)
     summary = models.TextField(blank=True)
     reference = models.ForeignKey('Ciboulexp', blank=True, on_delete=models.CASCADE, null=True)
+    reference_path = models.TextField(blank=True)
     updated = models.DateTimeField(auto_now=True)
 
     def __str__(self):
