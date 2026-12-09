@@ -37,6 +37,35 @@ class TestFront:
         assert response.status_code == 200
         assert b'dv-0004@u' in response.content
 
+    def test_page_beyond_last_shows_last_page(self, client):
+        for i in range(25):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/?page=99')
+        assert response.status_code == 200
+        assert response.context['page'] == 3
+        assert b'dv-0000@u' in response.content
+
+    def test_page_before_first_shows_first_page(self, client):
+        for i in range(25):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/?page=-5')
+        assert response.context['page'] == 1
+        assert b'dv-0024@u' in response.content
+
+    def test_non_numeric_page_shows_first_page(self, client):
+        make_exp(xpid='dv-01@u')
+        response = client.get('/?page=abc')
+        assert response.status_code == 200
+        assert b'dv-01@u' in response.content
+
+    def test_pagination_window_is_compact_and_keeps_all(self, client):
+        for i in range(120):
+            make_exp(xpid=f'dv-{i:04d}@u')
+        response = client.get('/?all=1&page=6')
+        assert response.context['pageList'] == [1, '...', 4, 5, 6, 7, 8, '...', 12]
+        assert b'href="?page=7&amp;all=1"' in response.content
+        assert b'href="?page=12&amp;all=1"' in response.content
+
 
 @pytest.mark.django_db
 class TestTaskView:

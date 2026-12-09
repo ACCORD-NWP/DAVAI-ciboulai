@@ -15,11 +15,24 @@ from .models import Ciboulexp, GmapReference, Note, Task, TaskInstance
 from .tasks import updateCiboulexp
 
 
+def pageWindow(page, last, width=2):
+    """Compact pagination window: first and last page, the pages around the
+    current one, and '...' markers for the gaps."""
+    pages = sorted({1, last} | set(range(max(1, page - width), min(last, page + width) + 1)))
+    window = []
+    for p in pages:
+        if window and p - window[-1] > 1:
+            window.append('...')
+        window.append(p)
+    return window
+
+
 def Front(request):
     """Landing page: paginated experiments table.
 
     GET parameters: all=1 lists every experiment instead of the last 100,
-    old=1 reads from the archive database, page=N paginates (10 per page).
+    old=1 reads from the archive database, page=N paginates (10 per page,
+    clamped to the existing pages).
     """
     template = 'ciboulai.html'
 
@@ -41,11 +54,15 @@ def Front(request):
         pageH1 = 'Davai recent tests'
 
     countExp = query.count()
-    page = int(request.GET.get('page', 1))
+    try:
+        page = int(request.GET.get('page', 1))
+    except ValueError:
+        page = 1
     numberPerPage = 10
-    pageList = list(range(1, 1 + ceil(countExp / numberPerPage)))
-
+    lastPage = max(1, ceil(countExp / numberPerPage))
+    page = min(max(page, 1), lastPage)
     start = (page - 1) * numberPerPage
+    pageExtra = ('&all=1' if allXp else '') + ('&old=1' if olddb else '')
 
     context = {
         'gmapReferences': GmapReference.objects.order_by('-mainCycle'),
@@ -53,7 +70,8 @@ def Front(request):
         'taskCount': Task.objects.filter().count(),
         'taskInstanceCount': TaskInstance.objects.filter().count(),
         'page': page,
-        'pageList': pageList,
+        'pageList': pageWindow(page, lastPage),
+        'pageExtra': pageExtra,
         'pageH1': pageH1,
         'countExp': countExp,
     }

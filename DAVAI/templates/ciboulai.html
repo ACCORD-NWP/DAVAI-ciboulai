@@ -123,10 +123,12 @@
     </div>
     <div class='col-sm-12 pagination mb-2'>
       {% for p in pageList %}
-        {% if p == page %}
-          <a class="btn btn-sm btn-primary" href="?page={{p}}">{{p}}</a>
+        {% if p == '...' %}
+          <span class="btn btn-sm disabled">&hellip;</span>
+        {% elif p == page %}
+          <a class="btn btn-sm btn-primary" href="?page={{p}}{{pageExtra}}">{{p}}</a>
         {% else %}
-          <a class="btn btn-sm btn-outline-primary" href="?page={{p}}">{{p}}</a>
+          <a class="btn btn-sm btn-outline-primary" href="?page={{p}}{{pageExtra}}">{{p}}</a>
         {% endif %}
       {% endfor %}
 
@@ -428,6 +430,7 @@
           "search": "Filter and experiment with XPID or cycle",
         },
         "lengthMenu": [[-1], [ "All"]],
+        "scrollX": true,
         "order": [[ 4, "desc" ]],
       });
 
