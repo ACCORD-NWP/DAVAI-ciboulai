@@ -86,6 +86,23 @@ CLI usage::
    -> [101, 103, 105]
    ciboulai-admin --url https://host/davai --delete -o ciboulexp -l "[101,103,105]"
 
+Useful queries for ``-q`` -- any ORM lookup on the object's fields works
+(``updated`` is a UTC datetime field)::
+
+   {"user": "mary"}                                  experiments of user mary
+   {"xpid__startswith": "dv-0034"}                   experiments with an xpid prefix
+   {"updated__lt": "2026-06-01T00:00:00Z"}           not updated since 2026-06-01
+   {"updated__gt": "2026-06-01T00:00:00Z"}          updated after 2026-06-01
+   {"updated__range": ["2026-01-01T00:00:00Z",
+                       "2026-06-01T00:00:00Z"]}      updated between two dates
+
+Purge old experiments: filter on ``updated__lt``, review the pks, then
+delete (timestamps are UTC)::
+
+   ciboulai-admin --filter -o ciboulexp -q '{"updated__lt": "2026-06-01T00:00:00Z"}'
+   -> [3305, 3310, 3452]
+   ciboulai-admin --delete -o ciboulexp -l "[3305,3310,3452]"
+
 The url also comes from the ``CIBOULAI_URL`` environment variable; Django
 credentials are prompted (or set ``CIBOULAI_DJANGO_USER`` /
 ``CIBOULAI_DJANGO_PASSWORD``). When the site sits behind a nginx
