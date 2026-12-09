@@ -62,7 +62,7 @@ class TestFront:
         for i in range(120):
             make_exp(xpid=f'dv-{i:04d}@u')
         response = client.get('/?all=1&page=6')
-        assert response.context['pageList'] == [1, '...', 4, 5, 6, 7, 8, '...', 12]
+        assert response.context['pageList'] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '...', 12]
         assert b'href="?page=7&amp;all=1"' in response.content
         assert b'href="?page=12&amp;all=1"' in response.content
 

@@ -15,7 +15,7 @@ from .models import Ciboulexp, GmapReference, Note, Task, TaskInstance
 from .tasks import updateCiboulexp
 
 
-def pageWindow(page, last, width=2):
+def pageWindow(page, last, width=4):
     """Compact pagination window: first and last page, the pages around the
     current one, and '...' markers for the gaps."""
     pages = sorted({1, last} | set(range(max(1, page - width), min(last, page + width) + 1)))

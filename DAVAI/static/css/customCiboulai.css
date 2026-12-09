@@ -63,6 +63,28 @@ background: #dfe6f9;
 #tableview1 td {
   overflow-wrap: anywhere;
 }
+/* front table: buttons may wrap so column widths stay deterministic
+   across pages (the front DataTable uses fixed column widths) */
+#tableFront .btn {
+  white-space: normal;
+}
+/* front table: fixed layout so the geometry is identical on every page
+   (DataTables recomputes auto widths at each draw otherwise); percentage
+   column widths sum to 100%, so the table always fills its container and
+   nothing ever overflows horizontally */
+#tableFront {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+#tableFront th:nth-child(1) { width: 14.8%; }
+#tableFront th:nth-child(2) { width: 6.6%; }
+#tableFront th:nth-child(3) { width: 5.2%; }
+#tableFront th:nth-child(4) { width: 7.4%; }
+#tableFront th:nth-child(5) { width: 7%; }
+#tableFront th:nth-child(6) { width: 7.4%; }
+#tableFront th:nth-child(7) { width: 7.7%; }
+#tableFront th:nth-child(n + 8) { width: 6.3%; }
 path {
   fill: none;
   stroke-width: 2px;
