@@ -69,7 +69,9 @@ delete permission on the object (superusers have it) and an explicit
 ``POST /api/admin/filter/``
    Fields: ``user``, ``password``, ``object``, ``query`` (a JSON object of
    ORM lookups, e.g. ``{"user": "someone", "xpid__startswith": "dv-0034"}``;
-   the default ``{}`` matches every row). Returns
+   the default ``{}`` matches every row) and ``void=1`` to keep only
+   objects with no row in their main relation (``ciboulexp``: experiments
+   without any task instance; combines with ``query``). Returns
    ``{"message": "OK", "object": ..., "count": ..., "pks": [...]}``.
 
 ``POST /api/admin/delete/``
@@ -101,6 +103,14 @@ delete (timestamps are UTC)::
 
    ciboulai-admin --filter -o ciboulexp -q '{"updated__lt": "2026-06-01T00:00:00Z"}'
    -> [3305, 3310, 3452]
+   ciboulai-admin --delete -o ciboulexp -l "[3305,3310,3452]"
+
+Purge empty experiments -- those without any task instance (combines
+with ``-q`` to further narrow)::
+
+   ciboulai-admin --filter -o ciboulexp --void
+   -> [3305, 3310, 3452]
+   ciboulai-admin --filter -o ciboulexp --void -q '{"updated__lt": "2026-06-01T00:00:00Z"}'
    ciboulai-admin --delete -o ciboulexp -l "[3305,3310,3452]"
 
 The url also comes from the ``CIBOULAI_URL`` environment variable; Django

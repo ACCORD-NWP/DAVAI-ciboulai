@@ -11,6 +11,9 @@ Examples::
 
     ciboulai-admin --delete -o ciboulexp -l "[101,103,105]"
 
+    ciboulai-admin --filter -o ciboulexp --void
+    -> experiments without any task instance
+
 --filter asks the server for object.objects.filter(query).values_list('pk',
 flat=True) and prints the pks as a JSON list. --delete asks for a confirmation,
 then authenticates against the Django admin (user/password prompted, or
@@ -99,6 +102,12 @@ def main(argv=None):
         '-o', '--object', required=True, choices=OBJECTS, help='object to filter or delete'
     )
     parser.add_argument(
+        '--void',
+        action='store_true',
+        help='--filter only: keep objects with no row in their main relation '
+        '(ciboulexp: experiments without any task instance); combines with -q',
+    )
+    parser.add_argument(
         '-q',
         '--query',
         default='{}',
@@ -122,6 +131,8 @@ def main(argv=None):
         except ValueError:
             sys.exit(f'ciboulai-admin: -q/--query is not valid JSON: {args.query}')
     else:  # --delete
+        if args.void:
+            sys.exit('ciboulai-admin: --void works with --filter only (review the pks, then delete)')
         if not args.ids:
             sys.exit('ciboulai-admin: --delete needs -l/--ids')
         try:
@@ -142,9 +153,12 @@ def main(argv=None):
     user, password = django_credentials()
 
     if args.filter:
+        fields = {'user': user, 'password': password, 'object': args.object, 'query': args.query}
+        if args.void:
+            fields['void'] = '1'
         answer = post(
             f'{args.url.rstrip("/")}/api/admin/filter/',
-            {'user': user, 'password': password, 'object': args.object, 'query': args.query},
+            fields,
             args.http_user,
             args.http_pass,
         )

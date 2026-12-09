@@ -411,6 +411,36 @@ class TestAdminApi:
         response = self.admin_post(client, '/api/admin/filter/', object='ciboulexp', query='not json')
         assert response.status_code == 400
 
+    def test_filter_void_returns_experiments_without_tasks(self, client):
+        self.make_users()
+        empty = make_exp(xpid='dv-empty@u')
+        full = make_exp(xpid='dv-full@u')
+        make_ti(full, task=make_task('t1'))
+        response = self.admin_post(client, '/api/admin/filter/', object='ciboulexp', query='{}', void='1')
+        assert response.status_code == 200
+        assert response.json()['pks'] == [empty.pk]
+
+    def test_filter_void_combines_with_query(self, client):
+        self.make_users()
+        empty_mine = make_exp(xpid='dv-empty-mine@u', user='me')
+        make_exp(xpid='dv-empty-other@u', user='someone')
+        full = make_exp(xpid='dv-full@u', user='me')
+        make_ti(full, task=make_task('t1'))
+        response = self.admin_post(
+            client,
+            '/api/admin/filter/',
+            object='ciboulexp',
+            query=json.dumps({'user': 'me'}),
+            void='1',
+        )
+        assert response.json()['pks'] == [empty_mine.pk]
+
+    def test_filter_void_rejected_for_other_objects(self, client):
+        self.make_users()
+        response = self.admin_post(client, '/api/admin/filter/', object='note', query='{}', void='1')
+        assert response.status_code == 400
+        assert '--void is not supported' in response.json()['error']
+
     def test_delete_post_only(self, client):
         assert client.get('/api/admin/delete/').status_code == 405
 

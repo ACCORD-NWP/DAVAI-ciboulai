@@ -491,6 +491,11 @@ ADMIN_OBJECTS = {
     'note': Note,
 }
 
+# objects with no row in their main relation, for the --void option
+ADMIN_VOID = {
+    'ciboulexp': Q(taskinstance__isnull=True),
+}
+
 
 def adminAuth(request):
     """Return the user posted in the request when it is an active staff member, else None."""
@@ -509,8 +514,10 @@ def adminFilter(request):
     """Admin API: pks of a whitelisted object matching an ORM query.
 
     POST fields: user, password (Django staff account), object (one of
-    ADMIN_OBJECTS) and query, a JSON object of ORM lookups, e.g.
-    {"xpid__startswith": "dv-0034"}. Used by the ciboulai-admin CLI.
+    ADMIN_OBJECTS), query (a JSON object of ORM lookups, e.g.
+    {"xpid__startswith": "dv-0034"}) and void=1 to keep only objects with
+    no row in their main relation (ciboulexp: experiments without any
+    task instance; combines with query). Used by the ciboulai-admin CLI.
     """
     if request.method != 'POST':
         return JsonResponse({'error': 'this url only accepts POST'}, status=405)
@@ -528,8 +535,17 @@ def adminFilter(request):
         query = None
     if not isinstance(query, dict):
         return JsonResponse({'error': 'query must be a JSON object of ORM lookups'}, status=400)
+    void = request.POST.get('void', '') in ('1', 'true')
+    if void and name not in ADMIN_VOID:
+        return JsonResponse(
+            {'error': f'--void is not supported for {name!r} (only: {", ".join(ADMIN_VOID)})'},
+            status=400,
+        )
     try:
-        pks = list(model.objects.filter(**query).values_list('pk', flat=True))
+        queryset = model.objects.filter(**query)
+        if void:
+            queryset = queryset.filter(ADMIN_VOID[name])
+        pks = list(queryset.values_list('pk', flat=True))
     except Exception as e:
         return JsonResponse({'error': f'invalid query: {e}'}, status=400)
     return JsonResponse({'message': 'OK', 'object': name, 'count': len(pks), 'pks': pks})
