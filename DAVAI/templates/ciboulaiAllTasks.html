@@ -52,7 +52,7 @@
           <tbody>
             {% for key, value in tasksDict.items %}
               <tr class=''>
-                <td><a href="/davai/taskView/{{value.pk}}">{{key}}</a>
+                <td><a href="{{ url_prefix }}/taskView/{{value.pk}}">{{key}}</a>
                 </td>
                 <td>{{value.count}}</td>
                 <td>{{value.ok}}</td>

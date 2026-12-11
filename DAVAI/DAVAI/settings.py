@@ -11,6 +11,8 @@ code runs in development and production:
 - DJANGO_OLD_DB          sqlite file for the 'old' database used by the
                         archive view (default: same file as DJANGO_DB)
 - DJANGO_STATIC_ROOT     collectstatic target (default: BASE_DIR/staticroot)
+- DJANGO_URL_PREFIX      public sub-path the site is mounted under
+                        (default: /davai; empty for a root mount)
 """
 
 import os
@@ -39,6 +41,10 @@ ALLOWED_HOSTS = [
 
 DB_NAME = _resolve_path(os.environ.get('DJANGO_DB', 'davaiprod.db.sqlite3'))
 OLD_DB_NAME = _resolve_path(os.environ.get('DJANGO_OLD_DB', str(DB_NAME)))
+
+# Public sub-path the site is mounted under (reverse proxy prefix). All
+# template links are built from it; empty means the site lives at the root.
+URL_PREFIX = os.environ.get('DJANGO_URL_PREFIX', '/davai').rstrip('/')
 
 # Application definition
 
@@ -75,6 +81,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'ciboulai.context_processors.url_prefix',
             ],
             'libraries': {
                 'generic_tags': 'template_tags.custom_tags',

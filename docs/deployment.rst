@@ -85,7 +85,8 @@ Reverse proxy under a sub-path
 When the site is mounted under a sub-path (e.g. ``/davai/``), the
 application URLs need the prefix stripped but the static URLs
 (``/davaistatic/static/...``, from ``STATIC_URL``) must reach Django
-unchanged. With nginx::
+unchanged. The sub-path must match ``DJANGO_URL_PREFIX`` (default
+``/davai``), which the templates use to build every link. With nginx::
 
    # application: strip the /davai/ prefix
    location /davai/ {

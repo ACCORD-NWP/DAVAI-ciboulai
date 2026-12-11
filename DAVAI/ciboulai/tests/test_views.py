@@ -494,3 +494,24 @@ class TestAdminApi:
         self.make_users()
         response = self.admin_post(client, '/api/admin/delete/', object='task', ids='[1]', confirm='yes')
         assert response.status_code == 400
+
+
+@pytest.mark.django_db
+class TestUrlPrefix:
+    def test_default_prefix(self, client):
+        make_exp(xpid='dv-01@u')
+        response = client.get('/')
+        assert b'href="/davai/"' in response.content
+        assert b'href="/davai/lightView/' in response.content
+
+    def test_custom_prefix(self, client, settings):
+        settings.URL_PREFIX = '/ciboulai'
+        exp = make_exp(xpid='dv-01@u')
+        make_ti(exp, task=make_task('mytask'))
+        response = client.get('/')
+        assert b'href="/ciboulai/"' in response.content
+        assert b'href="/ciboulai/lightView/' in response.content
+        assert b'/davai/' not in response.content
+        response = client.get(f'/lightView/{exp.pk}')
+        assert b"url: '/ciboulai/addNote/'" in response.content
+        assert b'/davai/' not in response.content
